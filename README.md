@@ -153,6 +153,7 @@ Everything after reading the rejection is API only, so it does not depend on the
 ## Hard-won lessons
 
 The part people bookmark. Each one cost a rejected build or a lost afternoon.
+Looking up a specific error message? See [Troubleshooting store errors](docs/troubleshooting.md).
 
 **App Store Connect**
 - **New developer accounts get "2.1 Information Needed" on the first submission**, regardless of app quality. Apple wants a screen recording from a *physical* device that starts at app launch from the Home Screen and shows login, the main flow and account deletion, plus purpose, access instructions, external services, regional differences and regulated-industry info — in the reply *and* in the review Notes. Replying is not enough: the version stays "Rejected" until you resubmit it (`apple_resubmit_for_review`, or "Update Review" on the version page).
