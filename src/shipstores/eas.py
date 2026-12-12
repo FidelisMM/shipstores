@@ -11,6 +11,7 @@ prompts, and without that flag the CLI hangs waiting for input.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -107,14 +108,32 @@ def summarize(build: dict[str, Any]) -> dict[str, Any]:
 
 
 def download_artifact(url: str, destination: Path) -> Path:
-    """Stream the EAS binary down to a local path."""
+    """Stream the EAS binary to disk; replace the destination only on success."""
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with httpx.stream("GET", url, follow_redirects=True, timeout=1800) as response:
-        if response.status_code >= 400:
-            raise EasError(f"artifact download -> HTTP {response.status_code}")
-        with destination.open("wb") as handle:
-            for chunk in response.iter_bytes(chunk_size=1024 * 1024):
-                handle.write(chunk)
+    target = destination.resolve()
+    temporary: Path | None = None
+    try:
+        with httpx.stream("GET", url, follow_redirects=True, timeout=1800) as response:
+            if response.status_code >= 400:
+                raise EasError(f"artifact download -> HTTP {response.status_code}")
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as handle:
+                temporary = Path(handle.name)
+                for chunk in response.iter_bytes(chunk_size=1024 * 1024):
+                    handle.write(chunk)
+        # Keep the existing artifact's read, write and execute permission bits.
+        try:
+            mode = target.stat().st_mode
+        except FileNotFoundError:
+            pass  # New downloads retain the staging file's private permissions.
+        else:
+            if not os.access(target, os.W_OK):
+                raise PermissionError(f"Cannot overwrite read-only destination: {destination}")
+            temporary.chmod(mode & 0o777)
+        temporary.replace(target)
+        temporary = None
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return destination
 
 
